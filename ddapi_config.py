@@ -18,8 +18,3 @@ VAULT_SESSION_ID = ''
 # Vault API version - typically doesn't need to be changed
 # Format: 'vXX.X' where XX.X is the API version
 VAULT_API_VERSION = 'v25.2'
-
-# Filter setting for extract types
-# When True: Only download full_directdata extracts
-# When False: Download all extract types (full and incremental)
-FULL_EXTRACTS_ONLY = True

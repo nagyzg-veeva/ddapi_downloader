@@ -27,9 +27,10 @@ Configuration:
 import requests
 import os
 import glob
+import pprint
 import ddapi_config as config
 
-def get_direct_data_file_list() -> dict:
+def get_direct_data_file_list(file_type: str) -> dict:
     """
     Retrieve the list of available Direct Data files from Veeva Vault.
     
@@ -67,16 +68,25 @@ def get_direct_data_file_list() -> dict:
         
         for record in response['data']:
             
-            if record['extract_type'] != 'full_directdata' and config.FULL_EXTRACTS_ONLY:
-                continue
+            if file_type == "I" and record['extract_type'] == 'incremental_directdata':
+                
+                date = record['stop_time'].split('T')[0]
+                if not date in retval:
+                    retval.update({date: []})
+                
+                retval.get(date).append({
+                    record.get('name'): record.get('filepart_details')
+                })
             
-            file = f'{record['name']}--{record['extract_type']}--{record['stop_time']}'
-            retval.update({
+            
+            if file_type == "F" and record['extract_type'] == 'full_directdata':
+                file = f'{record['name']}--{record['extract_type']}--{record['stop_time']}'
+                retval.update({
                 file: record.get('filepart_details')
             })
-            
-            
+              
     return retval
+
 
 def get_file(filepart_details: list) -> None:
     """
@@ -179,6 +189,13 @@ def combine_multipart(extract_name: str) -> None:
                         outfile.write(chunk)
 
         print(f"Success! All parts have been combined into '{output_file}'")
+        print(f"Deleting file parts...")
+        
+        for part_filename in parts:
+            if os.path.exists(part_filename):
+                os.remove(part_filename)
+                print(f"Successfully deleted {part_filename}")
+        
 
     except IOError as e:
         print(f"Error: An I/O error occurred: {e}")
@@ -211,11 +228,31 @@ if __name__ == '__main__':
         Appending: 269646-20251016-0000-F.tar.gz.002
         Success! All parts have been combined into '269646-20251016-0000-F.tar.gz'
     """
-    results = get_direct_data_file_list()
+    
+    file_type = ""
+    
+    while file_type != 'I' and file_type != 'F':
+        file_type = input ("\n------------------------------\nWhat file do you wnat to download? Full (F) | Incremental (I): ")
+    
+    results = get_direct_data_file_list(file_type)
     for file in results.keys():
         print(file)
         
     file_to_download = input("\n------------------------------\nWhich file do you want to download? : ")
     
-    download_result = get_file(results[file_to_download])
-    combine_multipart(results[file_to_download])
+    
+    if file_type == 'F':
+        download_result = get_file(results.get(file_to_download))
+        combine_multipart(results.get(file_to_download))
+        
+
+    if file_type == 'I':
+        files_to_date = results.get(file_to_download)
+        
+        for increment in files_to_date:
+            for filename in increment.values():
+            
+                pprint.pp(filename)
+            
+                download_result = get_file(filename)
+                combine_multipart(filename)
